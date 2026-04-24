@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Downtown Clearwater Flythrough — Route Preview</title>
+<meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no" />
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; font-family: 'Lexend', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .mapboxgl-ctrl, .mapboxgl-popup-content { font-family: 'Lexend', sans-serif !important; }
+  #map { position: absolute; inset: 0; }
+  #header {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+    padding: 12px 20px; background: linear-gradient(180deg, rgba(0,0,0,0.75), rgba(0,0,0,0));
+    color: #fff; pointer-events: none;
+  }
+  #header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: 0.3px; }
+  #header p { margin: 2px 0 0; font-size: 12px; opacity: 0.85; }
+  #sidebar {
+    position: absolute; top: 70px; left: 12px; z-index: 2;
+    width: 280px; max-height: calc(100% - 90px); overflow-y: auto;
+    background: rgba(20, 22, 26, 0.92); color: #fff; border-radius: 10px;
+    padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    font-size: 13px;
+  }
+  #sidebar h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; opacity: 0.7; font-weight: 600; }
+  .poi {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 10px; margin-bottom: 4px; border-radius: 6px;
+    background: rgba(255,255,255,0.04); cursor: pointer;
+    border-left: 3px solid transparent; transition: background 0.15s, border-color 0.15s;
+  }
+  .poi:hover { background: rgba(255,255,255,0.09); }
+  .poi.active { background: rgba(79, 156, 255, 0.18); border-left-color: #4f9cff; }
+  .poi .num { opacity: 0.5; font-variant-numeric: tabular-nums; margin-right: 8px; }
+  .poi .name { flex: 1; }
+  .poi .tag { font-size: 10px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.5px; }
+  #controls {
+    position: absolute; top: 12px; right: 12px; z-index: 2;
+    display: flex; gap: 6px;
+  }
+  #controls button {
+    background: rgba(20, 22, 26, 0.92); color: #fff; border: none;
+    padding: 10px 14px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3); font-weight: 500;
+    font-family: 'Lexend', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: 0.2px;
+  }
+  #controls button:hover { background: rgba(40, 44, 52, 0.95); }
+  #controls button.primary { background: #4f9cff; }
+  #controls button.primary:hover { background: #3a86ff; }
+  #style-switch {
+    display: flex; background: rgba(20, 22, 26, 0.92); border-radius: 8px; padding: 3px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3); margin-right: 4px;
+  }
+  #style-switch .style-btn {
+    background: transparent; box-shadow: none; padding: 7px 12px;
+    font-size: 12px; opacity: 0.7; border-radius: 6px;
+  }
+  #style-switch .style-btn:hover { opacity: 1; background: rgba(255,255,255,0.06); }
+  #style-switch .style-btn.active { background: #4f9cff; color: #fff; opacity: 1; }
+  #style-switch .style-btn.active:hover { background: #3a86ff; }
+  #progress {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 2;
+    height: 3px; background: rgba(255,255,255,0.1);
+  }
+  #progress-bar { height: 100%; width: 0%; background: #4f9cff; transition: width 0.2s linear; }
+  #token-warning {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10;
+    background: #fff; padding: 24px 32px; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    max-width: 460px; font-size: 14px; line-height: 1.5; display: none;
+  }
+  #token-warning h3 { margin-top: 0; }
+  #token-warning code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-size: 12px; }
+  .mapboxgl-popup-content { font-size: 12px; padding: 8px 12px; }
+  body.aerial .mapboxgl-canvas { filter: brightness(1.25) contrast(1.04) saturate(1.12); }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div id="header">
+  <h1>Downtown Clearwater — Flythrough Route Review</h1>
+  <p>Chestnut &amp; Harrison → Cedar Street corridor</p>
+</div>
+
+<div id="sidebar">
+  <h2>Route Waypoints</h2>
+  <div id="poi-list"></div>
+</div>
+
+<div id="controls">
+  <div id="style-switch">
+    <button data-style="standard" class="style-btn active">Map</button>
+    <button data-style="hybrid" class="style-btn">Aerial</button>
+  </div>
+  <button id="btn-play" class="primary">▶ Play Flythrough</button>
+  <button id="btn-restart">↻ Restart</button>
+  <button id="btn-overview">🗺 Overview</button>
+</div>
+
+<div id="progress"><div id="progress-bar"></div></div>
+
+<div id="token-warning">
+  <h3>Mapbox token needed</h3>
+  <p>Open <code>index.html</code> in a text editor and replace <code>YOUR_MAPBOX_TOKEN_HERE</code> near the top of the script with your Mapbox public access token.</p>
+  <p>Grab one free at <a href="https://account.mapbox.com/access-tokens/" target="_blank">account.mapbox.com/access-tokens</a>.</p>
+</div>
+
+<script>
+// ============================================================
+// 1. MAPBOX TOKEN — paste your public token between the quotes
+// ============================================================
+const MAPBOX_TOKEN = 'pk.eyJ1IjoidGJycGMiLCJhIjoiY21vYzN2b25lMDcyejJwcHpzM2NseDd2MSJ9.J00bEsAwxGNvPd68yjoLsw';
+
+// ============================================================
+// 2. WAYPOINTS — fine-tune lat/lng as needed
+//    Coordinates are approximate; nudge them after first review.
+// ============================================================
+const waypoints = [
+  {
+    name: 'Chestnut & S FT Harrison',
+    tag: 'Start',
+    coord: [-82.80000267423235, 27.96092899843531],
+    description: 'Southern entry into the downtown corridor at Chestnut & Harrison.',
+    links: [
+      { label: 'Downtown Construction Projects', url: 'https://www.myclearwater.com/Business-Development/Projects-in-Clearwater/Downtown-Construction-Projects' }
+    ],
+    pitch: 65, bearing: 0, zoom: 17.2, hold: 2500
+  },
+  {
+    name: 'Osceola Parking Garage',
+    tag: 'ON-SITE AR DEMO',
+    coord: [-82.80081901507356, 27.964354131384138],
+    description: 'Pierce St. & Osceola Ave.',
+    links: [
+      { label: 'Osceola Parking Garage — Project Page', url: 'https://www.myclearwater.com/Business-Development/Projects-in-Clearwater/Osceola-Parking-Garage' }
+    ],
+    pitch: 68, bearing: 30, zoom: 17.8, hold: 3500
+  },
+  {
+    name: 'The Bluffs Apartment Tower',
+    tag: 'ON-SITE AR DEMO',
+    coord: [-82.80171333820327, 27.96433558216781],
+    description: '150 S. Osceola Ave.',
+    links: [
+      { label: 'The Bluffs Apartment — City of Clearwater', url: 'https://www.myclearwater.com/Neighborhood-Map-Locations/Parks-Trails-and-Recreation-Centers/The-Bluffs-Apartment' }
+    ],
+    pitch: 70, bearing: 15, zoom: 17.8, hold: 3500
+  },
+  {
+    name: 'The Ballad Hotel',
+    tag: 'ON-SITE AR DEMO',
+    coord: [-82.80163525911327, 27.96603802787558],
+    description: '320 Cleveland St. & 50 N. Osceola Ave.',
+    links: [
+      { label: 'The Ballad Hotel — City of Clearwater', url: 'https://www.myclearwater.com/Neighborhood-Map-Locations/Parks-Trails-and-Recreation-Centers/The-Ballad-Hotel' }
+    ],
+    pitch: 70, bearing: 45, zoom: 17.8, hold: 3500
+  },
+  {
+    name: 'Coachman Park',
+    tag: 'Waterfront',
+    coord: [-82.80287345277944, 27.966581929793325],
+    description: 'Downtown waterfront park & amphitheater.',
+    links: [
+      { label: 'Visit Coachman Park', url: 'https://www.myclearwater.com/Visit-Coachman-Park' }
+    ],
+    pitch: 60, bearing: 90, zoom: 16.8, hold: 4000
+  },
+  {
+    name: 'Clearwater Main Library',
+    tag: 'Civic',
+    coord: [-82.80151618252805, 27.967549173681274],
+    description: '100 N. Osceola Ave. — on the bluff overlooking Coachman Park.',
+    links: [
+      { label: 'Reimagine Clearwater Main Library: A Cultural Destination', url: 'https://www.myclearwater.com/My-Government/0-City-Departments/Public-Communications/Reimagine-Clearwater-Main-Library-A-Cultural-Destination' }
+    ],
+    pitch: 65, bearing: 270, zoom: 17.8, hold: 3000
+  },
+  {
+    name: 'Osceola Streetscaping Improvements',
+    tag: 'Public Investment',
+    coord: [-82.8011723001839, 27.968169746142372],
+    description: 'Streetscape improvements along Osceola Ave.',
+    links: [
+      { label: 'Osceola Avenue Roadway and Infrastructure Improvements', url: 'https://www.myclearwater.com/Business-Development/Projects-in-Clearwater/Osceola-Avenue-Roadway-and-Infrastructure-Improvements' }
+    ],
+    pitch: 65, bearing: 20, zoom: 17.6, hold: 2500
+  },
+  {
+    name: 'Former North Ward Elementary',
+    tag: 'END',
+    coord: [-82.79939036123193, 27.975024603697367],
+    description: '900 N. Fort Harrison Ave. — historic landmark, future community asset.',
+    links: [
+      { label: 'North Ward School: Historic Landmark to Community Asset', url: 'https://www.myclearwater.com/My-Government/0-City-Departments/Public-Communications/North-Ward-School-From-Historic-Landmark-to-Future-Community-Asset' }
+    ],
+    pitch: 60, bearing: 0, zoom: 16.8, hold: 3500
+  }
+];
+
+const TRANSITION_MS = 2800; // time to fly from one waypoint to the next
+
+// ============================================================
+// Setup
+// ============================================================
+if (!MAPBOX_TOKEN || MAPBOX_TOKEN === 'YOUR_MAPBOX_TOKEN_HERE') {
+  document.getElementById('token-warning').style.display = 'block';
+}
+mapboxgl.accessToken = MAPBOX_TOKEN;
+
+const overviewBounds = waypoints.reduce((b, w) => b.extend(w.coord), new mapboxgl.LngLatBounds(waypoints[0].coord, waypoints[0].coord));
+
+const map = new mapboxgl.Map({
+  container: 'map',
+  style: 'mapbox://styles/mapbox/standard',
+  center: waypoints[0].coord,
+  zoom: 15.5,
+  pitch: 60,
+  bearing: 0,
+  antialias: true
+});
+
+map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+map.addControl(new mapboxgl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
+
+const STYLE_URLS = {
+  standard: 'mapbox://styles/mapbox/standard',
+  hybrid: 'mapbox://styles/mapbox/satellite-streets-v12'
+};
+let currentStyleKey = 'standard';
+const BUILDING_OPACITY = { standard: 0.9, hybrid: 0.8 };
+document.body.classList.toggle('aerial', currentStyleKey === 'hybrid');
+
+// Terrain + route must be re-added every time the style loads (style swaps clear them).
+map.on('style.load', () => {
+  if (!map.getSource('mapbox-dem')) {
+    map.addSource('mapbox-dem', {
+      type: 'raster-dem',
+      url: 'mapbox://mapbox.mapbox-terrain-dem-v1',
+      tileSize: 512,
+      maxzoom: 14
+    });
+  }
+  map.setTerrain({ source: 'mapbox-dem', exaggeration: 1.2 });
+
+  const routeCoords = waypoints.map(w => w.coord);
+  if (!map.getSource('route')) {
+    map.addSource('route', {
+      type: 'geojson',
+      data: { type: 'Feature', geometry: { type: 'LineString', coordinates: routeCoords } }
+    });
+  }
+  if (!map.getLayer('route-glow')) {
+    map.addLayer({
+      id: 'route-glow', type: 'line', source: 'route',
+      paint: { 'line-color': '#4f9cff', 'line-width': 8, 'line-opacity': 0.25, 'line-blur': 3 }
+    });
+  }
+  if (!map.getLayer('route-line')) {
+    map.addLayer({
+      id: 'route-line', type: 'line', source: 'route',
+      paint: { 'line-color': '#4f9cff', 'line-width': 3, 'line-opacity': 0.95 }
+    });
+  }
+
+  // 3D building extrusions — uses mapbox-streets vector tiles so it works in every style,
+  // including pure satellite (which has no 'composite' source of its own).
+  if (!map.getSource('mapbox-streets')) {
+    map.addSource('mapbox-streets', {
+      type: 'vector',
+      url: 'mapbox://mapbox.mapbox-streets-v8'
+    });
+  }
+  if (!map.getLayer('3d-buildings')) {
+    map.addLayer({
+      id: '3d-buildings',
+      source: 'mapbox-streets',
+      'source-layer': 'building',
+      filter: ['==', ['get', 'extrude'], 'true'],
+      type: 'fill-extrusion',
+      minzoom: 14,
+      paint: {
+        'fill-extrusion-color': '#d4d4d4',
+        'fill-extrusion-height': [
+          'interpolate', ['linear'], ['zoom'],
+          14, 0,
+          15.5, ['get', 'height']
+        ],
+        'fill-extrusion-base': [
+          'interpolate', ['linear'], ['zoom'],
+          14, 0,
+          15.5, ['get', 'min_height']
+        ],
+        'fill-extrusion-opacity': BUILDING_OPACITY[currentStyleKey] ?? 0.9
+      }
+    });
+  }
+});
+
+// Markers are HTML elements and persist across style changes, so create them once.
+waypoints.forEach((w, i) => {
+  const el = document.createElement('div');
+  el.style.cssText = `
+    width: 28px; height: 28px; border-radius: 50%;
+    background: ${w.tag === 'ON-SITE AR DEMO' ? '#ff7a45' : '#4f9cff'};
+    color: white; display: flex; align-items: center; justify-content: center;
+    font-family: 'Lexend', sans-serif;
+    font-weight: 700; font-size: 12px; border: 3px solid white;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4); cursor: pointer;
+  `;
+  el.textContent = i + 1;
+  const linksHtml = (w.links && w.links.length)
+    ? `<div style="margin-top:8px;border-top:1px solid #eee;padding-top:6px;">` +
+      w.links.map(l => `<a href="${l.url}" target="_blank" rel="noopener" style="display:block;color:#2463c4;text-decoration:none;font-size:11px;margin:3px 0;">↗ ${l.label}</a>`).join('') +
+      `</div>`
+    : '';
+  new mapboxgl.Marker({ element: el })
+    .setLngLat(w.coord)
+    .setPopup(new mapboxgl.Popup({ offset: 18 }).setHTML(
+      `<strong>${w.name}</strong><br/><span style="opacity:0.7">${w.description}</span>${linksHtml}`
+    ))
+    .addTo(map);
+});
+
+// Style switcher
+document.querySelectorAll('#style-switch .style-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const styleKey = btn.dataset.style;
+    if (!STYLE_URLS[styleKey]) return;
+    currentStyleKey = styleKey;
+    document.body.classList.toggle('aerial', styleKey === 'hybrid');
+    document.querySelectorAll('#style-switch .style-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    map.setStyle(STYLE_URLS[styleKey]);
+  });
+});
+
+// ============================================================
+// Sidebar
+// ============================================================
+const poiList = document.getElementById('poi-list');
+waypoints.forEach((w, i) => {
+  const row = document.createElement('div');
+  row.className = 'poi';
+  row.dataset.index = i;
+  row.innerHTML = `
+    <span class="num">${String(i + 1).padStart(2, '0')}</span>
+    <span class="name">${w.name}<br/><span class="tag">${w.tag}</span></span>
+  `;
+  row.addEventListener('click', () => {
+    stopFlythrough();
+    goToWaypoint(i);
+    setActive(i);
+  });
+  poiList.appendChild(row);
+});
+
+function setActive(i) {
+  document.querySelectorAll('.poi').forEach(p => p.classList.remove('active'));
+  const active = document.querySelector(`.poi[data-index="${i}"]`);
+  if (active) {
+    active.classList.add('active');
+    active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+// ============================================================
+// Camera animation
+// ============================================================
+let playing = false;
+let currentLeg = 0;
+let timer = null;
+
+function goToWaypoint(i) {
+  const w = waypoints[i];
+  map.easeTo({
+    center: w.coord,
+    zoom: w.zoom,
+    pitch: w.pitch,
+    bearing: w.bearing,
+    duration: TRANSITION_MS,
+    essential: true
+  });
+}
+
+function playFlythrough() {
+  if (playing) return;
+  playing = true;
+  document.getElementById('btn-play').textContent = '⏸ Pause';
+
+  function step() {
+    if (!playing) return;
+    setActive(currentLeg);
+    updateProgress();
+    goToWaypoint(currentLeg);
+    const w = waypoints[currentLeg];
+    timer = setTimeout(() => {
+      if (!playing) return;
+      currentLeg++;
+      if (currentLeg >= waypoints.length) {
+        stopFlythrough();
+        document.getElementById('btn-play').textContent = '▶ Replay';
+        return;
+      }
+      step();
+    }, TRANSITION_MS + w.hold);
+  }
+  step();
+}
+
+function stopFlythrough() {
+  playing = false;
+  if (timer) { clearTimeout(timer); timer = null; }
+  document.getElementById('btn-play').textContent = currentLeg >= waypoints.length ? '▶ Replay' : '▶ Play Flythrough';
+}
+
+function restartFlythrough() {
+  stopFlythrough();
+  currentLeg = 0;
+  updateProgress();
+  goToWaypoint(0);
+  setActive(0);
+}
+
+function updateProgress() {
+  const pct = (currentLeg / (waypoints.length - 1)) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function showOverview() {
+  stopFlythrough();
+  map.fitBounds(overviewBounds, { padding: 120, pitch: 45, bearing: 0, duration: 2000 });
+}
+
+document.getElementById('btn-play').addEventListener('click', () => {
+  if (playing) {
+    stopFlythrough();
+  } else {
+    if (currentLeg >= waypoints.length) currentLeg = 0;
+    playFlythrough();
+  }
+});
+document.getElementById('btn-restart').addEventListener('click', restartFlythrough);
+document.getElementById('btn-overview').addEventListener('click', showOverview);
+</script>
+
+</body>
+</html>
